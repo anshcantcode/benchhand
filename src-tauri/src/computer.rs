@@ -1,11 +1,46 @@
 use crate::{db_error, now, AppState};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
+use enigo::{Axis, Button, Coordinate, Direction, Key, Keyboard, Mouse};
+#[cfg(not(target_os = "macos"))]
+use enigo::{Enigo, Settings};
 use image::{codecs::jpeg::JpegEncoder, DynamicImage};
 use serde_json::{json, Value};
 use std::sync::{Mutex, OnceLock};
 use tauri::{Emitter, Manager, State};
 static DESKTOP: OnceLock<Mutex<()>> = OnceLock::new();
+
+#[cfg(target_os = "macos")]
+mod mac_permissions {
+    use enigo::{Enigo, Settings};
+
+    const SCREEN_MESSAGE: &str = "Allow Benchhand in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen Benchhand.";
+    const INPUT_MESSAGE: &str = "Allow Benchhand in System Settings → Privacy & Security → Accessibility, then enable computer input again.";
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGPreflightScreenCaptureAccess() -> bool;
+        fn CGRequestScreenCaptureAccess() -> bool;
+    }
+
+    pub fn screen_allowed(prompt: bool) -> Result<(), String> {
+        // These Core Graphics calls take no pointers and return the current process's permission.
+        if unsafe {
+            CGPreflightScreenCaptureAccess() || (prompt && CGRequestScreenCaptureAccess())
+        } {
+            Ok(())
+        } else {
+            Err(SCREEN_MESSAGE.into())
+        }
+    }
+
+    pub fn input_connection(prompt: bool) -> Result<Enigo, String> {
+        Enigo::new(&Settings {
+            open_prompt_to_get_permissions: prompt,
+            ..Settings::default()
+        })
+        .map_err(|error| format!("{INPUT_MESSAGE} ({error})"))
+    }
+}
 
 pub fn allowed(settings: &Value, bot: &str, input: bool) -> bool {
     settings["computerEnabled"] == true
@@ -49,6 +84,13 @@ pub fn set_computer_access(
         let bots = state.bots()?;
         if !bot_ids.iter().all(|id| bots.iter().any(|b| b.id == *id)) {
             return Err("Choose existing teammates".into());
+        }
+        #[cfg(target_os = "macos")]
+        {
+            mac_permissions::screen_allowed(true)?;
+            if allow_input {
+                mac_permissions::input_connection(true)?;
+            }
         }
         let mut s = state.settings()?;
         s["computerEnabled"] = json!(true);
@@ -224,6 +266,10 @@ fn native(
 ) -> Result<Value, String> {
     validate(action, args)?;
     check()?;
+    #[cfg(target_os = "macos")]
+    if matches!(action, "computer_windows" | "computer_screenshot") {
+        mac_permissions::screen_allowed(false)?;
+    }
     if action == "computer_windows" {
         return Ok(
             json!({"windows":xcap::Window::all().map_err(db_error)?.iter().filter(|w|!w.is_minimized().unwrap_or(true)).take(200).map(|w|json!({"id":w.id().ok(),"pid":w.pid().ok(),"title":w.title().ok(),"app":w.app_name().ok(),"x":w.x().ok(),"y":w.y().ok(),"width":w.width().ok(),"height":w.height().ok(),"focused":w.is_focused().ok()})).collect::<Vec<_>>()}),
@@ -254,6 +300,9 @@ fn native(
             json!({"displayId":m.id().map_err(db_error)?,"imageWidth":resized.width(),"imageHeight":resized.height(),"coordinateSystem":"All mouse coordinates are normalized from 0 to 1000 across this display.","capturedAt":now(),"content":[{"type":"image","mimeType":"image/jpeg","data":STANDARD.encode(jpeg)}]}),
         );
     }
+    #[cfg(target_os = "macos")]
+    let mut input = mac_permissions::input_connection(false)?;
+    #[cfg(not(target_os = "macos"))]
     let mut input=Enigo::new(&Settings::default()).map_err(|e|format!("Native input is unavailable: {e}. Use an X11 session if your Wayland compositor does not expose native input support."))?;
     check()?;
     match action {

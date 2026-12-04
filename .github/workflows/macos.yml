@@ -1,0 +1,43 @@
+name: macOS preview
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Make an unsigned development DMG
+        run: npm run build:macos -- --ci -- --locked
+      - name: Verify the disk image and bundled executables
+        run: |
+          images=(src-tauri/target/release/bundle/dmg/*.dmg)
+          test "${#images[@]}" -eq 1
+          hdiutil verify "${images[0]}"
+          mount_dir="$(mktemp -d)"
+          hdiutil attach "${images[0]}" -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"; rmdir "$mount_dir"' EXIT
+          test -x "$mount_dir/Benchhand.app/Contents/MacOS/benchhand"
+          test -x "$mount_dir/Benchhand.app/Contents/MacOS/benchhand-terminal"
+          "$mount_dir/Benchhand.app/Contents/MacOS/benchhand-terminal" --help | grep -F 'Benchhand terminal'
+          plutil -lint "$mount_dir/Benchhand.app/Contents/Info.plist"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchhand-macos-preview
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
