@@ -85,6 +85,21 @@ jobs:
             src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
 
+  verify-packages:
+    name: Verify uploaded packages
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Check the Windows and Linux bundle round trip
+        run: |
+          test -n "$(find artifacts/benchhand-windows-x64 -type f -name '*.exe' -size +0c -print -quit)"
+          test -n "$(find artifacts/benchhand-linux-x64 -type f -name '*.deb' -size +0c -print -quit)"
+          test -n "$(find artifacts/benchhand-linux-x64 -type f -name '*.AppImage' -size +0c -print -quit)"
+
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
