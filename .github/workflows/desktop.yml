@@ -32,6 +32,11 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Verify release version metadata
+        run: |
+          node --test scripts/release-preflight.test.mjs
+          node scripts/release-preflight.mjs
+
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install Linux build dependencies
