@@ -228,8 +228,18 @@ pub fn validate(action: &str, args: &Value) -> Result<(), String> {
     }
     Ok(())
 }
+fn display_name(monitor: &xcap::Monitor) -> String {
+    // xcap's macOS friendly name queries NSScreen, which is main-thread-only.
+    // The native action runs on a blocking worker, so use the Core Graphics name.
+    #[cfg(target_os = "macos")]
+    let name = monitor.name();
+    #[cfg(not(target_os = "macos"))]
+    let name = monitor.friendly_name();
+    name.unwrap_or_else(|_| "Display".into())
+}
+
 fn displays() -> Result<Vec<Value>, String> {
-    xcap::Monitor::all().map_err(|e|format!("Screen access is unavailable: {e}. On Wayland, grant the desktop portal permission; X11 is also supported."))?.iter().map(|m|Ok(json!({"id":m.id().map_err(db_error)?,"name":m.friendly_name().unwrap_or_else(|_|"Display".into()),"x":m.x().map_err(db_error)?,"y":m.y().map_err(db_error)?,"width":m.width().map_err(db_error)?,"height":m.height().map_err(db_error)?,"primary":m.is_primary().unwrap_or(false)}))).collect()
+    xcap::Monitor::all().map_err(|e|format!("Screen access is unavailable: {e}. On Wayland, grant the desktop portal permission; X11 is also supported."))?.iter().map(|m|Ok(json!({"id":m.id().map_err(db_error)?,"name":display_name(m),"x":m.x().map_err(db_error)?,"y":m.y().map_err(db_error)?,"width":m.width().map_err(db_error)?,"height":m.height().map_err(db_error)?,"primary":m.is_primary().unwrap_or(false)}))).collect()
 }
 fn monitor(args: &Value) -> Result<xcap::Monitor, String> {
     let monitors = xcap::Monitor::all().map_err(db_error)?;
