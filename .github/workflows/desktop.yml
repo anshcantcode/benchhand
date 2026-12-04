@@ -25,16 +25,16 @@ jobs:
             build_script: build:linux
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
-      - name: Verify release version metadata
+      - name: Check release metadata and desktop helpers
         run: |
-          node --test scripts/release-preflight.test.mjs
+          node --test scripts/release-preflight.test.mjs scripts/wayland-report.test.mjs
           node scripts/release-preflight.mjs
 
       - uses: dtolnay/rust-toolchain@stable
@@ -81,7 +81,7 @@ jobs:
       - name: Build desktop packages
         run: npm run ${{ matrix.build_script }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: benchhand-${{ matrix.platform }}
           path: |
@@ -89,6 +89,21 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
+
+  verify-packages:
+    name: Verify uploaded packages
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Check the Windows and Linux bundle round trip
+        run: |
+          test -n "$(find artifacts/benchhand-windows-x64 -type f -name '*.exe' -size +0c -print -quit)"
+          test -n "$(find artifacts/benchhand-linux-x64 -type f -name '*.deb' -size +0c -print -quit)"
+          test -n "$(find artifacts/benchhand-linux-x64 -type f -name '*.AppImage' -size +0c -print -quit)"
 
   release:
     name: Publish release
@@ -98,9 +113,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
 
@@ -130,7 +145,7 @@ jobs:
           Model weights, model runtimes such as Ollama, and optional tool servers are installed separately. `SHA256SUMS.txt` lists the package hashes. See the [user guide](https://github.com/anshcantcode/benchhand/blob/main/docs/USER_GUIDE.md) to get started.
           EOF
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           name: Benchhand ${{ github.ref_name }}
           body_path: notes.md

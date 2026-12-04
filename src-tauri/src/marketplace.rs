@@ -24,7 +24,14 @@ fn identifier(id: &str) -> Result<(), String> {
     Ok(())
 }
 fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let digest = Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for &byte in digest.iter() {
+        out.push(char::from(HEX[(byte >> 4) as usize]));
+        out.push(char::from(HEX[(byte & 0x0f) as usize]));
+    }
+    out
 }
 fn safe_url(value: &str) -> Result<reqwest::Url, String> {
     let u = reqwest::Url::parse(value).map_err(|_| "Invalid source URL")?;
@@ -934,6 +941,14 @@ pub fn plugin_theme(plugin_id: String, state: State<'_, AppState>) -> Result<Val
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn sha256_is_lowercase_hex_with_leading_zeroes() {
+        assert_eq!(
+            super::hash(b"hello world"),
+            "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+        );
+    }
+
     use super::*;
     use ed25519_dalek::{Signer, SigningKey};
     #[test]
