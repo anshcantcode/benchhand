@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.anshcantcode.benchhand</id>
+  <name>Benchhand</name>
+  <summary>A local-first workspace for AI teammates</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <developer id="io.github.anshcantcode">
+    <name>Benchhand contributors</name>
+  </developer>
+  <description>
+    <p>Set up teammates with your own model provider, give them tasks and follow their progress from a desktop workspace. Benchhand shows the exact details of actions that need your approval before they run.</p>
+    <p>Connect your existing model provider or a local model server. Benchhand does not bundle model weights.</p>
+  </description>
+  <launchable type="desktop-id">io.github.anshcantcode.benchhand.desktop</launchable>
+  <url type="homepage">https://github.com/anshcantcode/benchhand</url>
+  <url type="bugtracker">https://github.com/anshcantcode/benchhand/issues</url>
+  <releases>
+    <release version="0.4.3" date="2026-10-27"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

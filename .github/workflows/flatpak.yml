@@ -1,0 +1,37 @@
+name: Flatpak package
+
+on:
+  pull_request:
+    paths: ['packaging/flatpak/**', '.github/workflows/flatpak.yml', 'LICENSE']
+  push:
+    branches: [main]
+    paths: ['packaging/flatpak/**', '.github/workflows/flatpak.yml', 'LICENSE']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes flatpak flatpak-builder appstream desktop-file-utils
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50
+      - name: Validate metadata and build
+        working-directory: packaging/flatpak
+        run: |
+          appstreamcli validate --no-net io.github.anshcantcode.benchhand.metainfo.xml
+          desktop-file-validate io.github.anshcantcode.benchhand.desktop
+          flatpak-builder --user --arch=x86_64 --force-clean --repo=repo build io.github.anshcantcode.benchhand.yml
+          flatpak build-bundle repo Benchhand-x86_64.flatpak io.github.anshcantcode.benchhand \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchhand-flatpak-x86_64
+          path: packaging/flatpak/Benchhand-x86_64.flatpak
+          if-no-files-found: error
