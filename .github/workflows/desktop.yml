@@ -32,6 +32,11 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Check release metadata and desktop helpers
+        run: |
+          node --test scripts/release-preflight.test.mjs scripts/wayland-report.test.mjs
+          node scripts/release-preflight.mjs
+
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Install Linux build dependencies
