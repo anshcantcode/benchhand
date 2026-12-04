@@ -31,8 +31,12 @@
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.png",
-      "icons/icon.ico"
+      "icons/icon.ico",
+      "icons/icon.icns"
     ],
+    "macOS": {
+      "minimumSystemVersion": "13.0"
+    },
     "shortDescription": "Your local-first AI teammate workspace",
     "longDescription": "A private desktop workspace for persistent AI teammates, tasks, and approvals."
   }
