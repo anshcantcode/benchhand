@@ -186,11 +186,35 @@ pub fn validate(action: &str, args: &Value) -> Result<(), String> {
     }
     Ok(())
 }
+fn display_error(error: impl std::fmt::Display) -> String {
+    let message = format!("Could not list displays: {error}.");
+    #[cfg(target_os = "linux")]
+    if is_wayland_session() {
+        return format!("{message} Display discovery currently requires XWayland in a Wayland session. This happens before any capture permission prompt.");
+    }
+    message
+}
+
+#[cfg(target_os = "linux")]
+fn is_wayland_session() -> bool {
+    std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland")
+        || std::env::var("WAYLAND_DISPLAY").is_ok_and(|name| !name.is_empty())
+}
+
+fn screenshot_error(error: impl std::fmt::Display) -> String {
+    let message = format!("Could not capture the display: {error}.");
+    #[cfg(target_os = "linux")]
+    if is_wayland_session() {
+        return format!("{message} Check your compositor's screenshot support and accept the desktop portal prompt if one appears. Screenshot permission does not grant input access.");
+    }
+    message
+}
+
 fn displays() -> Result<Vec<Value>, String> {
-    xcap::Monitor::all().map_err(|e|format!("Screen access is unavailable: {e}. On Wayland, grant the desktop portal permission; X11 is also supported."))?.iter().map(|m|Ok(json!({"id":m.id().map_err(db_error)?,"name":m.friendly_name().unwrap_or_else(|_|"Display".into()),"x":m.x().map_err(db_error)?,"y":m.y().map_err(db_error)?,"width":m.width().map_err(db_error)?,"height":m.height().map_err(db_error)?,"primary":m.is_primary().unwrap_or(false)}))).collect()
+    xcap::Monitor::all().map_err(display_error)?.iter().map(|m|Ok(json!({"id":m.id().map_err(db_error)?,"name":m.friendly_name().unwrap_or_else(|_|"Display".into()),"x":m.x().map_err(db_error)?,"y":m.y().map_err(db_error)?,"width":m.width().map_err(db_error)?,"height":m.height().map_err(db_error)?,"primary":m.is_primary().unwrap_or(false)}))).collect()
 }
 fn monitor(args: &Value) -> Result<xcap::Monitor, String> {
-    let monitors = xcap::Monitor::all().map_err(db_error)?;
+    let monitors = xcap::Monitor::all().map_err(display_error)?;
     if let Some(id) = args["displayId"].as_u64() {
         monitors
             .into_iter()
@@ -235,8 +259,7 @@ fn native(
     if action == "computer_screenshot" {
         let m = monitor(args)?;
         let image = DynamicImage::ImageRgba8(
-            m.capture_image()
-                .map_err(|e| format!("Could not capture the display: {e}"))?,
+            m.capture_image().map_err(screenshot_error)?,
         );
         let mut jpeg = Vec::new();
         let mut resized = image.thumbnail(1600, 1600).to_rgb8();

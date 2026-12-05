@@ -1,12 +1,7 @@
 name: Flatpak package
 
 on:
-  pull_request:
-    paths: ['packaging/flatpak/**', '.github/workflows/flatpak.yml', 'LICENSE']
-  push:
-    branches: [main]
-    paths: ['packaging/flatpak/**', '.github/workflows/flatpak.yml', 'LICENSE']
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,7 +10,23 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchhand-linux-x64
+          path: desktop-artifacts
+      - name: Stage the Debian package from this workflow run
+        shell: bash
+        run: |
+          mapfile -d '' -t packages < <(find desktop-artifacts -type f -name '*_amd64.deb' -size +0c -print0)
+          if (( ${#packages[@]} != 1 )); then
+            echo 'Expected exactly one amd64 Debian package' >&2
+            exit 1
+          fi
+          test "$(dpkg-deb -f "${packages[0]}" Architecture)" = amd64
+          test "$(dpkg-deb -f "${packages[0]}" Package)" = benchhand
+          sha256sum "${packages[0]}"
+          install -m 0644 "${packages[0]}" packaging/flatpak/benchhand.deb
       - name: Install packaging tools
         run: |
           sudo apt-get update
@@ -30,7 +41,7 @@ jobs:
           flatpak-builder --user --arch=x86_64 --force-clean --repo=repo build io.github.anshcantcode.benchhand.yml
           flatpak build-bundle repo Benchhand-x86_64.flatpak io.github.anshcantcode.benchhand \
             --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: benchhand-flatpak-x86_64
           path: packaging/flatpak/Benchhand-x86_64.flatpak

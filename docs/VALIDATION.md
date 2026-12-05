@@ -45,6 +45,25 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 TEAMMATE_ISOLATED_DISPLAY=1 \
 
 Optional GitHub and browser checks use the environment variables and ignored tests documented in the README. Credentials must remain outside source, files, and shell history.
 
+## Report a Wayland result
+
+Run the report in a terminal in the same graphical desktop session as Benchhand, not through SSH or with sudo:
+
+```sh
+node scripts/wayland-report.mjs
+```
+
+The report only checks whether the portal and Wayland registry advertise the relevant interfaces. It does not take a screenshot, generate input, ask for capture permissions, or print raw display identifiers. Install your distribution's `gdbus` and `wayland-info` utilities if a check reports **tool not installed**. **Advertised** is not a pass: the compositor can still deny or limit access.
+
+To test the app on GNOME, KDE Plasma, or a wlroots compositor such as Sway:
+
+1. Open a disposable plain-text editor and type a recognizable test line. Close other sensitive apps first. Use a local vision model if you do not want the test screenshot sent to a cloud provider.
+2. In **Computer**, grant screen access to one test teammate without granting input. Use the preview or have the teammate capture one display and describe the test editor. Record whether display enumeration and screenshot capture work, whether the portal asked for permission, and what happened if you declined. If using more than one display or fractional scaling, check that the selected display and its screenshot agree.
+3. Grant input separately. Use the test editor as the sole target. Ask the teammate to propose a mouse click and a short text entry, then approve only those actions and record whether the click and text landed where expected. Stop access in **Computer** after the test.
+4. Include the Benchhand version, distribution, compositor/version, scaling, the report output, and separate pass/fail/not-tested results for display enumeration, capture, mouse, and keyboard. Redact any private window titles, paths, account details, or raw screenshots before posting.
+
+Display and window enumeration in the current capture library use X11 APIs, even when a Wayland backend handles the screenshot, so a Wayland session without XWayland can fail before a capture request is made. Window listings can miss native Wayland windows. A working screenshot portal also does not prove native input works: the current input build uses compositor protocols or X11, not the RemoteDesktop portal.
+
 ## Platform limits
 
 - Linux packages target Ubuntu 24.04 or an equivalent recent desktop with modern PipeWire, WebKitGTK 4.1, and the relevant runtime libraries. Ubuntu 22.04's PipeWire headers are too old for this capture backend.

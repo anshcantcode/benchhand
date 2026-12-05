@@ -28,9 +28,7 @@ modules:
       - ldd /app/bin/benchhand > /tmp/benchhand-ldd.txt && cat /tmp/benchhand-ldd.txt && ! grep -q 'not found' /tmp/benchhand-ldd.txt
     sources:
       - type: file
-        url: https://github.com/anshcantcode/benchhand/releases/download/v0.4.3/Benchhand_0.4.3_amd64.deb
-        dest-filename: benchhand.deb
-        sha256: 4142e8018c1d1f8ab1bb4b30fd29aeddd7b4d7fcb66f562d82023eaf9e962d2f
+        path: benchhand.deb
       - type: file
         path: io.github.anshcantcode.benchhand.desktop
       - type: file
