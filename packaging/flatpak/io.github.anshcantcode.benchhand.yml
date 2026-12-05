@@ -1,0 +1,37 @@
+app-id: io.github.anshcantcode.benchhand
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+command: benchhand
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+modules:
+  - name: benchhand
+    buildsystem: simple
+    build-commands:
+      - test "$FLATPAK_ARCH" = x86_64
+      - pkg-config --exists webkit2gtk-4.1
+      - ar x benchhand.deb
+      - set -- data.tar.*; test "$#" -eq 1 && tar -xf "$1"
+      - install -Dm755 usr/bin/benchhand /app/bin/benchhand
+      - install -Dm755 usr/bin/benchhand-terminal /app/bin/benchhand-terminal
+      - install -Dm644 io.github.anshcantcode.benchhand.desktop /app/share/applications/io.github.anshcantcode.benchhand.desktop
+      - install -Dm644 io.github.anshcantcode.benchhand.metainfo.xml /app/share/metainfo/io.github.anshcantcode.benchhand.metainfo.xml
+      - install -Dm644 LICENSE /app/share/licenses/io.github.anshcantcode.benchhand/LICENSE
+      - for size in 32 128 512; do install -Dm644 "usr/share/icons/hicolor/${size}x${size}/apps/benchhand.png" "/app/share/icons/hicolor/${size}x${size}/apps/io.github.anshcantcode.benchhand.png"; done
+      - ldd /app/bin/benchhand > /tmp/benchhand-ldd.txt && cat /tmp/benchhand-ldd.txt && ! grep -q 'not found' /tmp/benchhand-ldd.txt
+    sources:
+      - type: file
+        path: benchhand.deb
+      - type: file
+        path: io.github.anshcantcode.benchhand.desktop
+      - type: file
+        path: io.github.anshcantcode.benchhand.metainfo.xml
+      - type: file
+        path: ../../LICENSE

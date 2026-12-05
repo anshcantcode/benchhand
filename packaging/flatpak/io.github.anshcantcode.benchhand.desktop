@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Benchhand
+Comment=Your local-first AI teammate workspace
+Exec=benchhand
+Icon=io.github.anshcantcode.benchhand
+Terminal=false
+Categories=Utility;
+StartupWMClass=benchhand
