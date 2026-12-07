@@ -84,7 +84,7 @@ By contributing, you agree that your work is licensed under the [Apache-2.0 lice
 
 ## Releases
 
-Maintainers update `CHANGELOG.md`, bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and push a `vX.Y.Z` tag. CI builds the Windows and Linux packages and publishes the GitHub release with checksums.
+Maintainers update `CHANGELOG.md`, bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and refresh the npm and Cargo lockfiles. Run `node scripts/release-preflight.mjs` before pushing a `vX.Y.Z` tag. CI checks version alignment and requires notes for that tag before building the Windows and Linux packages or publishing a release with checksums.
 
 ## Code of conduct
 

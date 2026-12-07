@@ -1,0 +1,76 @@
+name: WinGet manifests
+
+on:
+  pull_request:
+    paths: ['packaging/winget/**', '.github/workflows/winget.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published Benchhand version without v
+        type: string
+        required: true
+  workflow_run:
+    workflows: [Desktop packages]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s packaging/winget
+      - name: Select a published release
+        id: release
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          case "$EVENT" in
+            pull_request) version=0.4.3 ;;
+            workflow_dispatch) version="$REQUESTED_VERSION" ;;
+            workflow_run) version="${RELEASE_BRANCH#v}" ;;
+          esac
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Verify the published installer and generate manifests
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: python packaging/winget/generate.py "$VERSION" --output manifests
+      - name: Validate the WinGet schema
+        run: |
+          python -m pip install jsonschema==4.26.0 PyYAML==6.0.3
+          python - <<'PY'
+          from pathlib import Path
+          from urllib.request import urlopen
+          import json
+          import jsonschema
+          import yaml
+
+          files = sorted(Path("manifests").rglob("*.yaml"))
+          assert len(files) == 3, files
+          for path in files:
+              payload = yaml.safe_load(path.read_text())
+              kind = payload["ManifestType"]
+              version = payload["ManifestVersion"]
+              with urlopen(f"https://aka.ms/winget-manifest.{kind}.{version}.schema.json", timeout=30) as response:
+                  jsonschema.validate(payload, json.load(response))
+              print(f"Validated {path.name}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchhand-winget-${{ steps.release.outputs.version }}
+          path: manifests/
+          if-no-files-found: error
