@@ -634,8 +634,28 @@ pub async fn model_turn_observed(
             .map(|v| {
                 if v["role"] == "tool" {
                     json!({"role":"user","content":format!("Tool result: {}",v["content"])})
-                } else if v.get("tool_calls").is_some() {
-                    json!({"role":"assistant","content":v["tool_calls"].to_string()})
+                } else if let Some(calls) = v["tool_calls"].as_array() {
+                    // Structured turns produce one call. Replay it in the same
+                    // format the model is asked to emit, not the provider's
+                    // internal function-call format.
+                    let content = if let [call] = calls.as_slice() {
+                        let function = &call["function"];
+                        match (
+                            function["name"].as_str(),
+                            function["arguments"]
+                                .as_str()
+                                .and_then(|args| serde_json::from_str::<Value>(args).ok()),
+                        ) {
+                            (Some(name), Some(args)) if args.is_object() => {
+                                json!({"action":"tool","name":name,"arguments":args}).to_string()
+                            }
+                            _ => v["tool_calls"].to_string(),
+                        }
+                    } else {
+                        // History from a native connection can contain several calls.
+                        v["tool_calls"].to_string()
+                    };
+                    json!({"role":"assistant","content":content})
                 } else {
                     v
                 }
@@ -1190,6 +1210,62 @@ mod tests {
                 result["tool_calls"][0]["function"]["name"],
                 "workspace_list"
             );
+        }
+    }
+    #[tokio::test]
+    async fn structured_continuation_replays_the_action_format() {
+        let server = crate::test_support::MockServer::new(|_, path, _| {
+            let answer = r#"{"action":"finish","content":"Found chapter one."}"#;
+            if path.ends_with("responses") {
+                json!({"output":[{"type":"message","content":[{"type":"output_text","text":answer}]}]})
+            } else {
+                json!({"choices":[{"message":{"content":answer}}]})
+            }
+        });
+        for protocol in ["chat", "responses"] {
+            let c = Connection {
+                id: "test".into(),
+                kind: "model".into(),
+                label: "test".into(),
+                account: "test".into(),
+                verified_at: 0,
+                config: json!({"baseUrl":format!("{}/v1",server.url),"protocol":protocol,"toolMode":"structured","model":"test"}),
+            };
+            let call = structured_result(
+                r#"{"action":"tool","name":"workspace_read","arguments":{"path":"notes.txt"}}"#,
+            );
+            let output = model_turn(
+                &Client::new(),
+                &c,
+                "",
+                &[
+                    json!({"role":"system","content":"Help."}),
+                    json!({"role":"user","content":"Find the chapter title in my notes."}),
+                    call,
+                    json!({"role":"tool","content":"Chapter one"}),
+                ],
+                &[],
+            )
+            .await
+            .unwrap();
+            assert_eq!(output["content"], "Found chapter one.");
+            let requests = server.requests.lock().unwrap();
+            let body = requests.last().unwrap();
+            let messages = if protocol == "responses" {
+                &body["input"]
+            } else {
+                &body["messages"]
+            };
+            let messages = messages.as_array().unwrap();
+            let action = &messages[messages.len() - 2];
+            assert_eq!(action["role"], "assistant");
+            assert_eq!(
+                serde_json::from_str::<Value>(action["content"].as_str().unwrap()).unwrap(),
+                json!({"action":"tool","name":"workspace_read","arguments":{"path":"notes.txt"}})
+            );
+            let result = messages.last().unwrap();
+            assert_eq!(result["role"], "user");
+            assert!(result["content"].as_str().unwrap().contains("Chapter one"));
         }
     }
     #[test]

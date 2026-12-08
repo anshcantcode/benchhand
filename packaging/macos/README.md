@@ -8,7 +8,7 @@ npm ci
 npm run build:macos
 ```
 
-The **macOS preview** GitHub Actions job also builds and checks the DMG on a macOS runner. Its artifact is a development build, not a signed and notarized release. It tests the architecture provided by the runner; it does not promise a universal DMG. For a local build, open the resulting DMG from `src-tauri/target/release/bundle/dmg` and move Benchhand to Applications.
+The **macOS preview** GitHub Actions job also builds and checks the DMG on a macOS runner. The `benchhand-macos-aarch64-preview` artifact is an unsigned Apple Silicon development build. CI checks that both bundled executables are arm64 and that the app bundle version matches the project. Intel Macs, older macOS versions, and real desktop behavior still need separate testing. For a local build, open the resulting DMG from `src-tauri/target/release/bundle/dmg` and move Benchhand to Applications.
 
 ## Desktop smoke checklist
 
