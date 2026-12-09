@@ -13,7 +13,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "build:windows": "tauri build --bundles nsis",
-    "build:linux": "tauri build --bundles deb,appimage"
+    "build:linux": "tauri build --bundles deb,appimage",
+    "build:macos": "tauri build --bundles dmg"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
