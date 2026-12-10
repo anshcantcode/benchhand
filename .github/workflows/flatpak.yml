@@ -1,0 +1,48 @@
+name: Flatpak package
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchhand-linux-x64
+          path: desktop-artifacts
+      - name: Stage the Debian package from this workflow run
+        shell: bash
+        run: |
+          mapfile -d '' -t packages < <(find desktop-artifacts -type f -name '*_amd64.deb' -size +0c -print0)
+          if (( ${#packages[@]} != 1 )); then
+            echo 'Expected exactly one amd64 Debian package' >&2
+            exit 1
+          fi
+          test "$(dpkg-deb -f "${packages[0]}" Architecture)" = amd64
+          test "$(dpkg-deb -f "${packages[0]}" Package)" = benchhand
+          sha256sum "${packages[0]}"
+          install -m 0644 "${packages[0]}" packaging/flatpak/benchhand.deb
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes flatpak flatpak-builder appstream desktop-file-utils
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive flathub org.gnome.Platform//50 org.gnome.Sdk//50
+      - name: Validate metadata and build
+        working-directory: packaging/flatpak
+        run: |
+          appstreamcli validate --no-net io.github.anshcantcode.benchhand.metainfo.xml
+          desktop-file-validate io.github.anshcantcode.benchhand.desktop
+          flatpak-builder --user --arch=x86_64 --force-clean --repo=repo build io.github.anshcantcode.benchhand.yml
+          flatpak build-bundle repo Benchhand-x86_64.flatpak io.github.anshcantcode.benchhand \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchhand-flatpak-x86_64
+          path: packaging/flatpak/Benchhand-x86_64.flatpak
+          if-no-files-found: error
