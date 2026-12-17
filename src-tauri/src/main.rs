@@ -836,6 +836,13 @@ fn open_external(url: String) -> Result<(), String> {
             .spawn()
             .map_err(db_error)?;
     }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("/usr/bin/open")
+            .arg(&url)
+            .spawn()
+            .map_err(db_error)?;
+    }
     Ok(())
 }
 fn main() {
