@@ -54,6 +54,15 @@ Open **Marketplace**, select Playwright Browser, and review the exact npm versio
 
 Use **Installed** to disable, review an update, apply a plugin theme, or uninstall. Add a signed community catalog through **Catalogs**. Read the [plugin and publishing guide](PLUGINS.md) for supported manifests, runtimes, credentials, signatures, and bundles.
 
+#### Connect Linear
+
+1. In Linear, create a restricted [personal API key](https://linear.app/docs/mcp#bearer-token) with read-only access to the workspace or teams you want Benchhand to see. Start with read-only access.
+2. In Benchhand, open **Marketplace → Discover**, select **Official MCP Registry**, and search for `app.linear/linear`. Select **Review & install** on that exact listing.
+3. Confirm that **What will run** shows a Streamable HTTP endpoint under `https://mcp.linear.app/`. Choose `https://mcp.linear.app/mcp/readonly` when offered, or use `https://mcp.linear.app/mcp` with the restricted key. Paste the key into **Bearer token**, not into the URL, a manifest, or a task prompt. Benchhand stores it in the OS credential store.
+4. Select **Install plugin**, find Linear under **Installed**, then ask a teammate to find a known issue by ID and summarize it. Benchhand pauses for approval even for read-only MCP calls. In **Approvals**, check the tool name and issue ID before allowing the lookup. Write tools, if your key and endpoint expose them, also ask for approval.
+
+If the registry does not find the official listing, use **Marketplace → Import plugin**, paste `{"mcpServers":{"Linear":{"url":"https://mcp.linear.app/mcp/readonly"}}}`, and select **Review plugin**. Enter the key in **API key / bearer token** and select **Verify & connect**. Benchhand does not run Linear's interactive OAuth flow.
+
 ### Routines and delegation
 
 Create a routine in **Routines** with a teammate, task context, timing, time zone, and missed-run policy. The app must be running and the computer awake. Enable tray background work and sign-in startup in **Preferences** if desired. Missed occurrences coalesce to one catch-up run or are skipped; concurrent occurrences of the same routine never overlap. External actions still require approval. History links each occurrence to its task.
